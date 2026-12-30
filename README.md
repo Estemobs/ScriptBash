@@ -9,7 +9,6 @@ Collection de scripts Bash utilitaires pour l'administration système Linux.
 | `update_all.sh` | Met à jour tous les paquets APT, Snap, Flatpak et AppImage |
 | `sauv-sys.sh` | Sauvegarde chiffrée des listes de paquets, des réglages et des fichiers personnels |
 | `ip_scanner.sh` | Scanne le réseau local pour détecter les hôtes actifs |
-| `bot_discord.sh` | Démarre les bots Discord DDC et cocoyico |
 | `install-branch-check.sh` | Hook pre-commit pour bloquer les commits sur master/main |
 | `disk_log_monitor.sh` | Surveillance de l'espace disque |
 | `driver_update_check.sh` | Vérification des mises à jour de drivers |
