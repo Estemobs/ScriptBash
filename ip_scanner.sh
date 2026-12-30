@@ -1,36 +1,36 @@
 #!/bin/bash
 
-# Détection automatique de l'adresse IP locale et du réseau
+# Detect the local IP address and the network
 local_ip=$(hostname -I | awk '{print $1}')
 if [[ -z "$local_ip" ]]; then
-    echo "Impossible de détecter l'adresse IP locale."
+    echo "Could not detect the local IP address."
     exit 1
 fi
 
-# Extraction du préfixe du réseau à partir de l'adresse IP locale
+# Extract the network prefix from the local IP address
 network_prefix=$(echo "$local_ip" | cut -d '.' -f 1-3)
 
-# Génération du réseau local à scanner (ex: 192.168.1.0/24)
+# Build the local network to scan (e.g. 192.168.1.0/24)
 network="${network_prefix}.0/24"
 
-# Affichage du réseau détecté
-echo "Scan en cours sur le réseau local : $network..."
+# Show the detected network
+echo "Scanning the local network: $network..."
 
-# Lancer un scan Nmap pour détecter les hôtes actifs et leurs informations
+# Run an Nmap scan to find the active hosts and their details
 scan_results=$(nmap -sP --open --max-retries 2 --host-timeout 60s "$network")
 
-# Préparer un tableau temporaire pour les résultats
+# Prepare a temporary table for the results
 output_file=$(mktemp)
 
-# Ajouter l'en-tête au tableau
-printf "Nom de l'hôte\tAdresse IP\tAdresse MAC\tFabricant\n" >> "$output_file"
+# Add the table header
+printf "Host name\tIP address\tMAC address\tVendor\n" >> "$output_file"
 
 
-# Traitement des résultats pour extraire les informations nécessaires
+# Extract the needed information from the results
 echo "$scan_results" | grep -E "Nmap scan report for|MAC Address" | while read -r line; do
     if [[ "$line" =~ Nmap\ scan\ report\ for\ (.*) ]]; then
         ip="${BASH_REMATCH[1]}"
-        name=$(echo "$ip" | awk '{print $1}') # Nom de l'hôte ou IP
+        name=$(echo "$ip" | awk '{print $1}') # Host name or IP
     fi
     if [[ "$line" =~ MAC\ Address:\ ([0-9A-Fa-f:]+)\ \((.*)\) ]]; then
         mac="${BASH_REMATCH[1]}"
@@ -39,8 +39,8 @@ echo "$scan_results" | grep -E "Nmap scan report for|MAC Address" | while read -
     fi
 done
 
-# Afficher le tableau final avec un alignement propre
+# Show the final table, aligned
 column -t -s $'\t' "$output_file"
-rm "$output_file"  # Nettoyer le fichier temporaire
+rm "$output_file"  # Delete the temporary file
 
-echo "Scan terminé."
+echo "Scan finished."

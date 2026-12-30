@@ -1,72 +1,72 @@
 # ScriptBash
 
-Collection de scripts Bash utilitaires pour l'administration système Linux.
+Collection of utility Bash scripts for Linux system administration.
 
 ## Scripts
 
 | Script | Description |
 |--------|-------------|
-| `update_all.sh` | Met à jour tous les paquets APT, Snap, Flatpak et AppImage |
-| `sauv-sys.sh` | Sauvegarde chiffrée des listes de paquets, des réglages et des fichiers personnels |
-| `ip_scanner.sh` | Scanne le réseau local pour détecter les hôtes actifs |
-| `install-branch-check.sh` | Hook pre-commit pour bloquer les commits sur master/main |
-| `disk_log_monitor.sh` | Surveillance de l'espace disque |
-| `driver_update_check.sh` | Vérification des mises à jour de drivers |
-| `ssh_check.sh` | Vérification des connexions SSH |
-| `temp_email_alerts.sh` | Alerte email en cas de température excessive |
-| `resource_report.sh` | Rapport d'utilisation des ressources système |
-| `usb_eject.sh` | Démontage des périphériques USB avant de les débrancher |
+| `update_all.sh` | Updates all APT, Snap, Flatpak and AppImage packages |
+| `sauv-sys.sh` | Encrypted backup of package lists, settings and personal files |
+| `ip_scanner.sh` | Scans the local network for active hosts |
+| `install-branch-check.sh` | Pre-commit hook that blocks commits on master/main |
+| `disk_log_monitor.sh` | Disk space monitoring |
+| `driver_update_check.sh` | Driver update check |
+| `ssh_check.sh` | SSH connection check |
+| `temp_email_alerts.sh` | Email alert when the temperature is too high |
+| `resource_report.sh` | System resource usage report |
+| `usb_eject.sh` | Unmounts USB devices before you unplug them |
 
-## Utilisation
+## Usage
 
 ```bash
 chmod +x script.sh
 ./script.sh
 ```
 
-Certains scripts nécessitent `sudo` (sauv-sys.sh, update_all.sh).
+Some scripts need `sudo` (sauv-sys.sh, update_all.sh).
 
-Pour lancer un script automatiquement, ajouter une ligne avec `crontab -e` (`sudo crontab -e` s'il nécessite `sudo`) :
+To run a script automatically, add a line with `crontab -e` (`sudo crontab -e` if it needs `sudo`):
 
 ```cron
-# Tous les dimanches à 10 h
-0 10 * * 0 /chemin/vers/ScriptBash/update_all.sh
+# Every Sunday at 10:00
+0 10 * * 0 /path/to/ScriptBash/update_all.sh
 ```
 
-`sauv-sys.sh` pose des questions : il ne peut pas être planifié.
+`sauv-sys.sh` asks questions, so it cannot be scheduled.
 
-## Sauvegarde et restauration
+## Backup and restore
 
-`sudo ./sauv-sys.sh` crée `~/backup_DATE.tar.gz.gpg`, chiffrée avec une phrase de passe. **Sans cette phrase, l'archive est illisible.** Copier ensuite l'archive sur un autre disque.
+`sudo ./sauv-sys.sh` creates `~/backup_DATE.tar.gz.gpg`, encrypted with a passphrase. **Without this passphrase, the archive cannot be read.** Then copy the archive to another disk.
 
-Les dossiers cachés sauvegardés sont ceux de la liste `HIDDEN`, en haut du script (`.config`, `.local/share`, `.ssh`, `.gnupg`...). Les caches, la corbeille, les dossiers `Games` et les jeux Steam installés sont ignorés.
+The hidden folders that are saved are those in the `HIDDEN` list at the top of the script (`.config`, `.local/share`, `.ssh`, `.gnupg`...). Caches, the trash, `Games` folders and installed Steam games are skipped.
 
-Pendant la sauvegarde, prévoir assez de place dans `~` pour une copie complète et l'archive.
+During the backup, `~` needs enough space for a full copy plus the archive.
 
-Pour restaurer :
+To restore:
 
 ```bash
-# 1. Déchiffrer dans un dossier temporaire
+# 1. Decrypt into a temporary folder
 mkdir -m 700 ~/restore
 gpg --decrypt backup_DATE.tar.gz.gpg | tar -xz -C ~/restore --strip-components=1
 
-# 2. Remettre les fichiers personnels (écrase les fichiers du même nom)
+# 2. Put the personal files back (overwrites files with the same name)
 rsync -a ~/restore/home/"$USER"/ ~/
 
-# 3. Réinstaller les paquets
+# 3. Reinstall the packages
 xargs -a ~/restore/apt-packages.txt sudo apt install -y
 xargs -r -a ~/restore/flatpak-apps.txt flatpak install -y flathub
 
-# 4. Réglages GNOME et tâches planifiées
+# 4. GNOME settings and scheduled tasks
 dconf load /org/gnome/ < ~/restore/gnome-settings.dconf
 crontab ~/restore/crontab.txt
 
-# 5. Supprimer la copie en clair
+# 5. Delete the unencrypted copy
 chmod -R u+rwX ~/restore && rm -rf ~/restore
 ```
 
-`snap-packages.txt`, `pip-packages.txt`, `npm-packages.txt`, `sudo-crontab.txt` et `root.bashrc` sont à reprendre à la main. Un fichier absent veut dire que l'outil n'était pas installé ou n'avait rien à enregistrer (voir `backup.log`).
+`snap-packages.txt`, `pip-packages.txt`, `npm-packages.txt`, `sudo-crontab.txt` and `root.bashrc` must be restored by hand. A missing file means that the tool was not installed or had nothing to save (see `backup.log`).
 
-## Licence
+## License
 
 MIT

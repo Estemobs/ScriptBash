@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Démonte toutes les partitions des disques USB (jamais les disques internes)
+# Unmount every partition of the USB disks (never the internal disks)
 status=0
 found=0
 
@@ -16,12 +16,12 @@ while read -r disk transport; do
     [ "$mounted" -eq 1 ] || continue
     found=1
     if [ "$failed" -eq 0 ]; then
-        echo "Disque $disk démonté, il peut être débranché"
+        echo "Disk $disk unmounted, it can be unplugged"
     else
-        echo "ATTENTION : $disk est encore utilisé, ne pas le débrancher" >&2
+        echo "WARNING: $disk is still in use, do not unplug it" >&2
         status=1
     fi
 done < <(lsblk --nodeps --noheadings --raw --paths --output NAME,TRAN)
 
-[ "$found" -eq 1 ] || echo "Aucun périphérique USB monté."
+[ "$found" -eq 1 ] || echo "No USB device mounted."
 exit "$status"

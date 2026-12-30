@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Installe un hook pre-commit qui bloque les commits directs sur master/main.
+# Install a pre-commit hook that blocks direct commits on master/main.
 # Comportement par defaut:
 # - scan uniquement ~/Documents
 # - simulation (dry-run)
@@ -30,16 +30,16 @@ usage() {
 Usage: $SCRIPT_NAME [options]
 
 Options:
-  --target <path>       Ajouter une cible de scan (repeatable)
-  --targets <a,b,c>     Ajouter plusieurs cibles de scan separees par des virgules
-  --nested              Autoriser les depots imbriques (sinon: premier niveau seulement)
-  --maxdepth <n>        Profondeur max du scan en mode --nested (defaut: $MAXDEPTH)
-  --cleanup             Nettoyer les hooks signes par ce script dans les caches systeme
-  --apply               Appliquer les changements (sinon: simulation)
-  -y, --yes             Ne pas demander de confirmation
-  -h, --help            Afficher cette aide
+  --target <path>       Add a folder to scan (repeatable)
+  --targets <a,b,c>     Add several folders to scan, separated by commas
+  --nested              Include nested repositories (otherwise: first level only)
+  --maxdepth <n>        Maximum scan depth with --nested (default: $MAXDEPTH)
+  --cleanup             Remove the hooks signed by this script from the system caches
+  --apply               Apply the changes (otherwise: dry run)
+  -y, --yes             Do not ask for confirmation
+  -h, --help            Show this help
 
-Exemples:
+Examples:
   $SCRIPT_NAME
   $SCRIPT_NAME --apply
   $SCRIPT_NAME --target ~/projects --apply
@@ -89,7 +89,7 @@ confirm_or_abort() {
 
   read -r -p "$message [y/N] " answer
   if [[ ! "$answer" =~ ^[Yy]$ ]]; then
-    echo "Operation annulee."
+    echo "Operation cancelled."
     exit 0
   fi
 }
@@ -103,12 +103,12 @@ append_target() {
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --target)
-      [[ $# -lt 2 ]] && { echo "Erreur: --target attend un chemin."; exit 1; }
+      [[ $# -lt 2 ]] && { echo "Error: --target expects a path."; exit 1; }
       append_target "$2"
       shift 2
       ;;
     --targets)
-      [[ $# -lt 2 ]] && { echo "Erreur: --targets attend une liste."; exit 1; }
+      [[ $# -lt 2 ]] && { echo "Error: --targets expects a list."; exit 1; }
       IFS=',' read -r -a split_targets <<< "$2"
       for t in "${split_targets[@]}"; do
         [[ -n "$t" ]] && append_target "$t"
@@ -120,10 +120,10 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --maxdepth)
-      [[ $# -lt 2 ]] && { echo "Erreur: --maxdepth attend un nombre."; exit 1; }
+      [[ $# -lt 2 ]] && { echo "Error: --maxdepth expects a number."; exit 1; }
       MAXDEPTH="$2"
       if ! [[ "$MAXDEPTH" =~ ^[0-9]+$ ]]; then
-        echo "Erreur: --maxdepth doit etre un entier >= 0."
+        echo "Error: --maxdepth must be an integer >= 0."
         exit 1
       fi
       shift 2
@@ -145,7 +145,7 @@ while [[ $# -gt 0 ]]; do
       exit 0
       ;;
     *)
-      echo "Option inconnue: $1"
+      echo "Unknown option: $1"
       usage
       exit 1
       ;;
@@ -157,14 +157,14 @@ if [[ ${#TARGETS[@]} -eq 0 ]]; then
 fi
 
 if $APPLY && $CLEANUP; then
-  confirm_or_abort "Tu es sur le point d'ecrire et nettoyer des hooks. Continuer ?"
+  confirm_or_abort "You are about to write and clean up hooks. Continue?"
 fi
 
 echo "Configuration:"
 echo "  Mode: $([[ "$APPLY" == true ]] && echo "APPLY" || echo "DRY-RUN")"
-echo "  Cibles: ${TARGETS[*]}"
-echo "  Depot imbriques: $([[ "$INCLUDE_NESTED" == true ]] && echo "oui" || echo "non (premier niveau)")"
-echo "  Nettoyage cache/systeme: $([[ "$CLEANUP" == true ]] && echo "oui" || echo "non")"
+echo "  Targets: ${TARGETS[*]}"
+echo "  Nested repositories: $([[ "$INCLUDE_NESTED" == true ]] && echo "yes" || echo "no (first level)")"
+echo "  Cache/system cleanup: $([[ "$CLEANUP" == true ]] && echo "yes" || echo "no")"
 
 declare -A SEEN_REPOS=()
 declare -a REPOS=()
@@ -174,11 +174,11 @@ SKIPPED=0
 CLEANED=0
 ERRORS=0
 
-echo "Recherche des depots Git..."
+echo "Looking for Git repositories..."
 
 for target in "${TARGETS[@]}"; do
   if [[ ! -d "$target" ]]; then
-    echo "[SKIP] Cible introuvable: $target"
+    echo "[SKIP] Target not found: $target"
     continue
   fi
 
@@ -189,7 +189,7 @@ for target in "${TARGETS[@]}"; do
 
       if is_excluded_repo "$repo_dir"; then
         SKIPPED=$((SKIPPED + 1))
-        echo "[SKIP] Hors perimetre: $repo_dir"
+        echo "[SKIP] Out of scope: $repo_dir"
         continue
       fi
 
@@ -207,7 +207,7 @@ for target in "${TARGETS[@]}"; do
 
       if is_excluded_repo "$repo_dir"; then
         SKIPPED=$((SKIPPED + 1))
-        echo "[SKIP] Hors perimetre: $repo_dir"
+        echo "[SKIP] Out of scope: $repo_dir"
         continue
       fi
 
@@ -222,7 +222,7 @@ for target in "${TARGETS[@]}"; do
 done
 
 if [[ ${#REPOS[@]} -eq 0 ]]; then
-  echo "Aucun depot Git retenu pour l'installation."
+  echo "No Git repository selected for the installation."
 else
   for repo_dir in "${REPOS[@]}"; do
     hook_file="$repo_dir/.git/hooks/pre-commit"
@@ -242,19 +242,19 @@ else
 branch=$(git symbolic-ref --short HEAD 2>/dev/null)
 
 if [ "$branch" = "master" ] || [ "$branch" = "main" ]; then
-    echo "Les commits directs sur la branche '$branch' ne sont pas autorises."
-    echo "Cree une branche de travail puis fais une pull request."
-    echo "Exemple: git checkout -b ma-branche"
+    echo "Direct commits on the '$branch' branch are not allowed."
+    echo "Create a working branch, then open a pull request."
+    echo "Example: git checkout -b my-branch"
     exit 1
 fi
 EOL
-      echo "[ERROR] Echec d'ecriture du hook: $hook_file"
+      echo "[ERROR] Could not write the hook: $hook_file"
       ERRORS=$((ERRORS + 1))
       continue
     fi
 
     if ! chmod +x "$hook_file"; then
-      echo "[ERROR] Echec chmod +x: $hook_file"
+      echo "[ERROR] chmod +x failed: $hook_file"
       ERRORS=$((ERRORS + 1))
       continue
     fi
@@ -264,7 +264,7 @@ EOL
 fi
 
 if $CLEANUP; then
-  echo "Nettoyage des hooks geres dans les repertoires cache/systeme..."
+  echo "Cleaning up the managed hooks in the cache/system folders..."
 
   for prefix in "${EXCLUDED_PREFIXES[@]}"; do
     [[ -d "$prefix" ]] || continue
@@ -285,7 +285,7 @@ if $CLEANUP; then
         echo "[CLEANUP] $hook_file"
         CLEANED=$((CLEANED + 1))
       else
-        echo "[ERROR] Impossible de supprimer: $hook_file"
+        echo "[ERROR] Could not delete: $hook_file"
         ERRORS=$((ERRORS + 1))
       fi
     done < <(find "$prefix" -type d -name ".git" 2>/dev/null)
@@ -293,14 +293,14 @@ if $CLEANUP; then
 fi
 
 echo
-echo "Resume:"
-echo "  Depots scannes: $SCANNED"
-echo "  Depots retenus: ${#REPOS[@]}"
-echo "  Depots ignores: $SKIPPED"
-echo "  Hooks installes: $INSTALLED"
-echo "  Hooks nettoyes: $CLEANED"
-echo "  Erreurs: $ERRORS"
+echo "Summary:"
+echo "  Repositories scanned: $SCANNED"
+echo "  Repositories selected: ${#REPOS[@]}"
+echo "  Repositories skipped: $SKIPPED"
+echo "  Hooks installed: $INSTALLED"
+echo "  Hooks cleaned up: $CLEANED"
+echo "  Errors: $ERRORS"
 
 if ! $APPLY; then
-  echo "Simulation terminee. Ajoute --apply pour appliquer les changements."
+  echo "Dry run finished. Add --apply to apply the changes."
 fi

@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Enable strict error handling
-set -e  # Le script s arrête dès qu'une commande échoue
+set -e  # Stop as soon as a command fails
 
 # cron gives a short PATH, and dpkg needs the sbin folders
 export PATH="$PATH:/usr/local/sbin:/usr/sbin:/sbin"
@@ -14,60 +14,60 @@ log() {
     echo "$(date) - $1" | tee -a $LOG_FILE
 }
 
-log "Début du processus de mise à jour de tous les paquets..."
+log "Starting the update of all packages..."
 
-# Mise à jour des paquets APT (paquets Debian)
-log "Mise à jour des paquets APT..."
+# Update the APT packages (Debian packages)
+log "Updating the APT packages..."
 # One command per line: "set -e" ignores a failure in the middle of "a && b"
 apt update
 apt full-upgrade -y
-apt autoremove -y  # Supprimer les paquets inutiles
-log "Mise à jour des paquets APT terminée."
+apt autoremove -y  # Remove unneeded packages
+log "APT packages updated."
 
-# Mise à jour des paquets Snap
+# Update the Snap packages
 if command -v snap &> /dev/null; then
-    log "Mise à jour des paquets Snap..."
+    log "Updating the Snap packages..."
     snap refresh
-    log "Mise à jour des paquets Snap terminée."
+    log "Snap packages updated."
 else
-    log "Snap n'est pas installé, étape ignorée."
+    log "Snap is not installed, step skipped."
 fi
 
-# Mise à jour des paquets Flatpak
+# Update the Flatpak packages
 if command -v flatpak &> /dev/null; then
-    log "Mise à jour des paquets Flatpak..."
+    log "Updating the Flatpak packages..."
     flatpak update -y
-    log "Mise à jour des paquets Flatpak terminée."
+    log "Flatpak packages updated."
 else
-    log "Flatpak n'est pas installé, étape ignorée."
+    log "Flatpak is not installed, step skipped."
 fi
 
-# Mise à jour des paquets AppImage
-log "Mise à jour des AppImages..."
-# Si appimageupdate est installé, nous pouvons l'utiliser pour mettre à jour les AppImages.
-# Sinon, il faudra les mettre à jour manuellement.
+# Update the AppImage packages
+log "Updating the AppImages..."
+# If appimageupdate is installed, use it to update the AppImages.
+# Otherwise they must be updated by hand.
 if command -v appimageupdate &> /dev/null; then
     if [ -d "$HOME/AppImages" ]; then
         for appimage in "$HOME"/AppImages/*.AppImage; do
             if [ -f "$appimage" ]; then
-                log "Mise à jour de l'AppImage : $appimage"
+                log "Updating the AppImage: $appimage"
                 appimageupdate "$appimage"  # Utilisation de appimageupdate
             fi
         done
     else
-        log "Aucune AppImage à mettre à jour dans $HOME/AppImages."
+        log "No AppImage to update in $HOME/AppImages."
     fi
 else
-    log "appimageupdate non trouvé, mises à jour manuelles requises pour les AppImages."
+    log "appimageupdate not found, the AppImages must be updated by hand."
 fi
 
-# Mise à jour des logiciels installés à partir de .tar.gz
-log "Vérification des logiciels installés à partir de .tar.gz..."
+# Update the software installed from .tar.gz
+log "Checking the software installed from .tar.gz..."
 if [ -d "$HOME/logiciel_compilé" ]; then
-    log "Mise à jour de logiciel compilé à partir de .tar.gz..."
+    log "Updating the software compiled from .tar.gz..."
     cd "$HOME/logiciel_compilé" && ./configure && make && make install
 else
-    log "Aucun logiciel compilé trouvé dans le répertoire spécifié."
+    log "No compiled software found in the configured folder."
 fi
 
-log "Mise à jour terminée pour tous les paquets."
+log "All packages are up to date."

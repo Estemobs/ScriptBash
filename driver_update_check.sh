@@ -1,12 +1,12 @@
 #!/bin/bash
 
-# Vérification des mises à jour de drivers matériels
+# Check for hardware driver updates
 if command -v ubuntu-drivers &> /dev/null; then
     if ubuntu-drivers devices | grep -q recommended; then
-        echo "Des mises à jour de drivers matériels sont disponibles"
+        echo "Hardware driver updates are available"
     else
-        echo "Aucune mise à jour de driver recommandée trouvée."
+        echo "No recommended driver update found."
     fi
 else
-    echo "ubuntu-drivers non disponible sur ce système."
+    echo "ubuntu-drivers is not available on this system."
 fi
