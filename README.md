@@ -16,7 +16,7 @@ Collection de scripts Bash utilitaires pour l'administration système Linux.
 | `ssh_check.sh` | Vérification des connexions SSH |
 | `temp_email_alerts.sh` | Alerte email en cas de température excessive |
 | `resource_report.sh` | Rapport d'utilisation des ressources système |
-| `usb_eject.sh` | Éjection sécurisée de périphériques USB |
+| `usb_eject.sh` | Démontage des périphériques USB avant de les débrancher |
 
 ## Utilisation
 
@@ -25,7 +25,16 @@ chmod +x script.sh
 ./script.sh
 ```
 
-Certains scripts nécessitent `sudo` (sauv-sys.sh, update_all.sh). Pour la planification automatique, voir la section crontab dans chaque script.
+Certains scripts nécessitent `sudo` (sauv-sys.sh, update_all.sh).
+
+Pour lancer un script automatiquement, ajouter une ligne avec `crontab -e` (`sudo crontab -e` s'il nécessite `sudo`) :
+
+```cron
+# Tous les dimanches à 10 h
+0 10 * * 0 /chemin/vers/ScriptBash/update_all.sh
+```
+
+`sauv-sys.sh` pose des questions : il ne peut pas être planifié.
 
 ## Licence
 
