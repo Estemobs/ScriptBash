@@ -1,78 +1,122 @@
 #!/bin/bash
 
-# Répertoire de sauvegarde dans le home de l'utilisateur exécutant le script
-USER_HOME=$(eval echo "~${SUDO_USER:-$USER}")
+# Sauvegarde chiffrée : listes de paquets, réglages et fichiers personnels.
+# Restauration : voir README.md.
+set -Eeuo pipefail
+umask 077  # The working folder holds private keys in clear text
+
+# Dossiers et fichiers cachés de chaque utilisateur à sauvegarder ; les autres sont ignorés
+HIDDEN=(
+    .config .ssh .gnupg .themes .icons .local/bin .local/share
+    .bashrc .bash_aliases .bash_profile .profile .zshrc .gitconfig
+)
+# Ignorés partout
+EXCLUDED=(ScriptBash '/*/backup_[0-9][0-9][0-9][0-9]-*' Games Cache 'Code Cache' GPUCache CacheStorage .venv
+    '/*/.local/share/Trash' 'steamapps/common')  # Installed Steam games can be downloaded again
+
+REAL_USER=${SUDO_USER:-$(id -un)}
+USER_HOME=$(getent passwd "$REAL_USER" | cut -d: -f6)
 BACKUP_DIR="$USER_HOME/backup_$(date +%Y-%m-%d_%H-%M-%S)"
+ARCHIVE="$BACKUP_DIR.tar.gz.gpg"
 LOG_FILE="$BACKUP_DIR/backup.log"
-mkdir -p "$BACKUP_DIR"
 
 # Log function to capture the output
 log() {
     echo "$(date) - $1" | tee -a "$LOG_FILE"
 }
 
+# Stop on the first error and keep the working folder
+on_error() {
+    echo "ERREUR ligne $1 : sauvegarde interrompue, elle n'est PAS terminée." >&2
+    rm -f "$ARCHIVE"  # Incomplete or unreadable
+    [ ! -d "$BACKUP_DIR" ] || echo "Dossier de travail conservé, non chiffré : $BACKUP_DIR" >&2
+    exit 1
+}
+trap 'on_error $LINENO' ERR
+
+# Run a command as the user, even when the script runs with sudo
+as_user() {
+    if [ "$(id -un)" = "$REAL_USER" ]; then "$@"; else sudo -H -u "$REAL_USER" "$@"; fi
+}
+
+# save_list FILE COMMAND... : save the output of an optional tool
+save_list() {
+    local file=$1 tool=$2
+    shift
+    # Login shell: with sudo, tools installed in ~/.local/bin are not in PATH
+    if ! as_user bash -lc 'command -v "$1"' _ "$tool" > /dev/null; then
+        log "$tool non installé, étape ignorée."
+    elif as_user bash -lc '"$@"' _ "$@" > "$BACKUP_DIR/$file"; then
+        log "$file enregistré."
+    else
+        # An empty file would erase the current settings when restored
+        [ -s "$BACKUP_DIR/$file" ] || rm -f "$BACKUP_DIR/$file"
+        log "ATTENTION : $file absent ou incomplet ($tool a échoué ou n'a rien à enregistrer)."
+    fi
+}
+
+for tool in rsync gpg tar; do
+    command -v "$tool" > /dev/null || { echo "$tool est nécessaire." >&2; exit 1; }
+done
+
 # Demander à l'utilisateur s'il veut vider les corbeilles
-read -r -p "Voulez-vous vider toutes les corbeilles avant de commencer la sauvegarde ? (oui/non) " response
-if [[ "$response" == "oui" ]]; then
+read -r -p "Voulez-vous vider toutes les corbeilles avant de commencer la sauvegarde ? (oui/non) " empty_trash
+read -r -s -p "Phrase de passe de l'archive (indispensable pour restaurer) : " passphrase; echo
+read -r -s -p "Confirmer la phrase de passe : " confirmation; echo
+if [ -z "$passphrase" ] || [ "$passphrase" != "$confirmation" ]; then
+    echo "Phrase de passe vide ou différente, rien n'a été fait." >&2
+    exit 1
+fi
+
+mkdir "$BACKUP_DIR"
+
+if [[ "$empty_trash" == "oui" ]]; then
     log "Vidage des corbeilles..."
-    rm -rf "$USER_HOME"/.local/share/Trash/* && log "Corbeille de $USER_HOME vidée."
-    sudo rm -rf /root/.local/share/Trash/* && log "Corbeille de root vidée."
-else
-    log "Les corbeilles ne seront pas vidées."
+    rm -rf "$USER_HOME"/.local/share/Trash/*
+    sudo sh -c 'rm -rf /root/.local/share/Trash/*'
 fi
 
-# Sauvegarde des paquets installés
-log "Sauvegarde des paquets..."
-comm -23 <(apt-mark showmanual | sort) <(apt list --installed 2>/dev/null | grep -Eo '^[^/]+(?=/)' | sort) > "$BACKUP_DIR/apt-packages.txt" && log "Sauvegarde des paquets APT réussie."
-flatpak list --app --columns=application > "$BACKUP_DIR/flatpak-apps.txt" && log "Sauvegarde des paquets Flatpak réussie."
-snap list > "$BACKUP_DIR/snap-packages.txt" && log "Sauvegarde des paquets Snap réussie."
+log "Sauvegarde des listes de paquets et des réglages..."
+save_list apt-packages.txt apt-mark showmanual
+save_list flatpak-apps.txt flatpak list --app --columns=application
+save_list snap-packages.txt snap list
+save_list pip-packages.txt pip freeze
+save_list npm-packages.txt npm list -g --depth=0
+save_list gnome-settings.dconf dconf dump /org/gnome/
+save_list crontab.txt crontab -l
+# "|| true": crontab fails when root has no crontab
+sudo crontab -l 2> /dev/null | cat > "$BACKUP_DIR/sudo-crontab.txt" || true
+sudo cat /root/.bashrc 2> /dev/null | cat > "$BACKUP_DIR/root.bashrc" || true
 
-if command -v pip &> /dev/null; then
-    pip freeze > "$BACKUP_DIR/pip-packages.txt" && log "Sauvegarde des paquets pip réussie."
-else
-    echo "pip non installé" > "$BACKUP_DIR/pip-packages.txt" && log "pip non installé."
-fi
-
-if command -v npm &> /dev/null; then
-    npm list -g --depth=0 > "$BACKUP_DIR/npm-packages.txt" && log "Sauvegarde des paquets npm réussie."
-else
-    echo "npm non installé" > "$BACKUP_DIR/npm-packages.txt" && log "npm non installé."
-fi
-
-# Sauvegarde des configurations et fichiers importants
-log "Sauvegarde des configurations..."
-[ -f "$USER_HOME/.bashrc" ] && cp "$USER_HOME/.bashrc" "$BACKUP_DIR/.bashrc" && log "Sauvegarde de .bashrc réussie."
-[ -f "/root/.bashrc" ] && cp "/root/.bashrc" "$BACKUP_DIR/root.bashrc" && log "Sauvegarde de root.bashrc réussie."
-[ -d "$USER_HOME/.gnupg" ] && cp -r "$USER_HOME/.gnupg" "$BACKUP_DIR/.gnupg" && log "Sauvegarde de .gnupg réussie."
-[ -d "$USER_HOME/.ssh" ] && cp -r "$USER_HOME/.ssh" "$BACKUP_DIR/ssh" && log "Sauvegarde de .ssh réussie."
-
-# Sauvegarde des extensions et paramètres GNOME
-log "Sauvegarde des extensions et paramètres GNOME..."
-[ -d "$USER_HOME/.local/share/gnome-shell/extensions/" ] && cp -r "$USER_HOME/.local/share/gnome-shell/extensions/" "$BACKUP_DIR/gnome-shell-extensions/" && log "Sauvegarde des extensions GNOME réussie."
-dconf dump /org/gnome/ > "$BACKUP_DIR/gnome-settings.dconf" && log "Sauvegarde des paramètres GNOME réussie."
-
-# Sauvegarde des thèmes et icônes
-log "Sauvegarde des thèmes et icônes..."
-[ -d "$USER_HOME/.themes" ] && cp -r "$USER_HOME/.themes" "$BACKUP_DIR/themes/" && log "Sauvegarde des thèmes réussie."
-[ -d "$USER_HOME/.icons" ] && cp -r "$USER_HOME/.icons" "$BACKUP_DIR/icons/" && log "Sauvegarde des icônes réussie."
-
-# Sauvegarde des fichiers personnels importants
 log "Sauvegarde des fichiers personnels..."
-rsync -av --exclude='.*' --exclude='ScriptBash' --exclude='backup_*' --exclude='Games' /home/* "$BACKUP_DIR/home/" && log "Sauvegarde des fichiers personnels réussie."
+filters=()
+for name in "${EXCLUDED[@]}"; do filters+=("--exclude=$name"); done
+for name in "${HIDDEN[@]}"; do filters+=("--include=/*/$name"); done
+# Open .local only to reach the subfolders listed above
+filters+=(--include=/*/.local/ '--exclude=/*/.local/*' '--exclude=/*/.*')
+code=0
+rsync -a --no-D "${filters[@]}" /home/* "$BACKUP_DIR/home/" || code=$?
+# 24: files deleted during the copy, harmless
+if [ "$code" -ne 0 ] && [ "$code" -ne 24 ]; then
+    log "La copie des fichiers personnels a échoué (rsync, code $code)."
+    on_error "$LINENO"
+fi
 
-# Sauvegarde des crontabs
-log "Sauvegarde des crontabs..."
-crontab -l > "$BACKUP_DIR/crontab.txt" && log "Sauvegarde de crontab réussie."
-crontab_content=$(sudo crontab -l 2>/dev/null)
-printf '%s\n' "$crontab_content" > "$BACKUP_DIR/sudo-crontab.txt" && log "Sauvegarde de sudo crontab réussie."
+log "Création de l'archive chiffrée..."
+tar -C "$USER_HOME" -cz "$(basename "$BACKUP_DIR")" |
+    gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+        --symmetric --cipher-algo AES256 --output "$ARCHIVE" 3< <(printf '%s' "$passphrase")
 
-# Création de l'archive ZIP
-log "Création de l'archive ZIP..."
-cd "$USER_HOME" || exit 1
-zip -r "$(basename "$BACKUP_DIR").zip" "$(basename "$BACKUP_DIR")" && log "Création de l'archive ZIP réussie."
+# Read the whole archive back before deleting anything
+gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 \
+    --decrypt "$ARCHIVE" 3< <(printf '%s' "$passphrase") | tar -tz > /dev/null
 
-# Nettoyage
-log "Nettoyage des fichiers temporaires..."
-rm -rf "$BACKUP_DIR" && log "Nettoyage des fichiers temporaires réussi."
-
-log "Sauvegarde terminée ! L'archive se trouve dans : $USER_HOME/$(basename "$BACKUP_DIR").zip"
+# From here the archive is good: a cleanup problem must not delete it
+trap - ERR
+set +e
+[ "$(id -un)" = "$REAL_USER" ] || chown "$REAL_USER:" "$ARCHIVE"
+chmod -R u+rwX "$BACKUP_DIR"  # Copied read-only folders cannot be deleted otherwise
+if ! rm -rf "$BACKUP_DIR"; then
+    echo "ATTENTION : copie non chiffrée à supprimer à la main : $BACKUP_DIR" >&2
+fi
+echo "Sauvegarde terminée et vérifiée : $ARCHIVE"
