@@ -17,6 +17,16 @@ Collection of utility Bash scripts for Linux system administration.
 | `resource_report.sh` | System resource usage report |
 | `usb_eject.sh` | Unmounts USB devices before you unplug them |
 
+## What it looks like
+
+`update_all.sh` logs each step and skips the tools that are not installed (APT output shortened here):
+
+<img src="docs/images/update-all.png" alt="Output of update_all.sh: APT packages updated, Snap and Flatpak skipped because they are not installed" width="700">
+
+`ip_scanner.sh` lists the hosts of the local network (test network with made-up hosts):
+
+<img src="docs/images/ip-scanner.png" alt="Output of ip_scanner.sh: table of three hosts with name, IP address, MAC address and vendor" width="600">
+
 ## Usage
 
 ```bash
