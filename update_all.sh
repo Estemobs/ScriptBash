@@ -51,7 +51,7 @@ if command -v appimageupdate &> /dev/null; then
         for appimage in "$HOME"/AppImages/*.AppImage; do
             if [ -f "$appimage" ]; then
                 log "Updating the AppImage: $appimage"
-                appimageupdate "$appimage"  # Utilisation de appimageupdate
+                appimageupdate "$appimage"  # Use appimageupdate
             fi
         done
     else

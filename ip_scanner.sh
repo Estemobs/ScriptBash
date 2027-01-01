@@ -29,8 +29,10 @@ printf "Host name\tIP address\tMAC address\tVendor\n" >> "$output_file"
 # Extract the needed information from the results
 echo "$scan_results" | grep -E "Nmap scan report for|MAC Address" | while read -r line; do
     if [[ "$line" =~ Nmap\ scan\ report\ for\ (.*) ]]; then
-        ip="${BASH_REMATCH[1]}"
-        name=$(echo "$ip" | awk '{print $1}') # Host name or IP
+        host="${BASH_REMATCH[1]}"  # "name (address)", or the address alone
+        name="${host%% *}"
+        ip="${host##*[( ]}"
+        ip="${ip%)}"
     fi
     if [[ "$line" =~ MAC\ Address:\ ([0-9A-Fa-f:]+)\ \((.*)\) ]]; then
         mac="${BASH_REMATCH[1]}"
